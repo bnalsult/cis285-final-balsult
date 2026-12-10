@@ -2,6 +2,20 @@
 
 This repository is the **starter template** for the CIS 285 Software Engineering Tools final project at the University of Michigan–Dearborn. It contains [Spliit](https://github.com/spliit-app/spliit) (MIT License, by Sebastien Castiel and contributors), copied from upstream commit [`f293974`](https://github.com/spliit-app/spliit/commit/f293974bb3f0da063c1ced76a4abeb48eddee1e3) (Nov 12, 2026), plus a dev container set up for GitHub Codespaces.
 
+## CIS 285 Final Project
+
+**Student:** Bahaa Al-Sultani
+
+**Feature:** F4: Expense tags
+
+**How to try it:** Create a Codespace on `main`, open port `3000`, go to `/groups/final-demo`, then add/edit expense tags like `Trip` or `Work` and filter the expense list by one tag.
+
+**Plan:** [Expense Tags feature plan](docs/final/feature-plan.md)
+
+**Merged PR:** [#1](https://github.com/bnalsult/cis285-final-balsult/pull/1)
+
+This project builds on the original [Spliit project](https://github.com/spliit-app/spliit) by Sebastien Castiel and contributors. Spliit's original MIT `LICENSE` file is retained.
+
 ## Students: getting started
 
 1. Click **Use this template → Create a new repository**. Name it `cis285-final-<uniqname>` and make it **Public**.
