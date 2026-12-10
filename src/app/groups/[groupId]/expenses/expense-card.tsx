@@ -3,6 +3,7 @@
 import { ActiveUserBalance } from '@/app/groups/[groupId]/expenses/active-user-balance'
 import { CategoryIcon } from '@/app/groups/[groupId]/expenses/category-icon'
 import { DocumentsCount } from '@/app/groups/[groupId]/expenses/documents-count'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Locale } from '@/i18n/request'
 import { getGroupExpenses } from '@/lib/api'
@@ -94,6 +95,19 @@ export function ExpenseCard({
         <div className={cn('mb-1', expense.isReimbursement && 'italic')}>
           {expense.title}
         </div>
+        {expense.tags.length > 0 && (
+          <div className="mb-1 flex flex-wrap gap-1">
+            {expense.tags.map((tag) => (
+              <Badge
+                key={tag}
+                variant="secondary"
+                className="px-2 py-0 text-xs"
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
         <div className="text-xs text-muted-foreground">
           <Participants expense={expense} participantCount={participantCount} />
         </div>

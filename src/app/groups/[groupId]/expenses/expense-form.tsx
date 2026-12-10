@@ -1,6 +1,7 @@
 import { CategorySelector } from '@/components/category-selector'
 import { CurrencySelector } from '@/components/currency-selector'
 import { ExpenseDocumentsInput } from '@/components/expense-documents-input'
+import { ExpenseTagsInput } from '@/components/expense-tags-input'
 import { SubmitButton } from '@/components/submit-button'
 import { Button } from '@/components/ui/button'
 import {
@@ -218,6 +219,7 @@ export function ExpenseForm({
     defaultValues: expense
       ? {
           title: expense.title,
+          tags: expense.tags,
           expenseDate: expense.expenseDate ?? getTodayForDateInput(),
           amount: amountAsDecimal(expense.amount, groupCurrency),
           originalCurrency: expense.originalCurrency ?? group.currencyCode,
@@ -252,6 +254,7 @@ export function ExpenseForm({
       : isRepayment
         ? {
             title: t('reimbursement'),
+            tags: [],
             expenseDate: getTodayForDateInput(),
             amount: amountAsDecimal(
               Number(searchParams.get('amount')) || 0,
@@ -281,6 +284,7 @@ export function ExpenseForm({
           }
         : {
             title: searchParams.get('title') ?? '',
+            tags: [],
             expenseDate: searchParams.get('date')
               ? new Date(searchParams.get('date') as string)
               : getTodayForDateInput(),
@@ -883,6 +887,23 @@ export function ExpenseForm({
                   <FormDescription>
                     {t(`${sExpense}.categoryFieldDescription`)}
                   </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="tags"
+              render={({ field }) => (
+                <FormItem className="sm:order-3 sm:col-span-2">
+                  <FormLabel>{t('tagsField.label')}</FormLabel>
+                  <FormControl>
+                    <ExpenseTagsInput
+                      value={field.value ?? []}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

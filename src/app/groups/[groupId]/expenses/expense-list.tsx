@@ -2,6 +2,7 @@
 
 import { ExpenseCard } from '@/app/groups/[groupId]/expenses/expense-card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -23,8 +24,11 @@ const PAGE_SIZE = 20
 
 export function ExpenseList() {
   const { groupId, group } = useCurrentGroup()
+  const t = useTranslations('Expenses')
   const [searchText, setSearchText] = useState('')
   const [debouncedSearchText] = useDebounce(searchText, 300)
+  const [tagFilter, setTagFilter] = useState('')
+  const [debouncedTagFilter] = useDebounce(tagFilter, 300)
 
   const participants = group?.participants
 
@@ -55,9 +59,19 @@ export function ExpenseList() {
         maxLength={200}
         onValueChange={(value) => setSearchText(value)}
       />
+      <div className="px-4 pt-2 sm:px-6">
+        <Input
+          value={tagFilter}
+          maxLength={30}
+          aria-label={t('tagFilterPlaceholder')}
+          placeholder={t('tagFilterPlaceholder')}
+          onChange={(event) => setTagFilter(event.target.value)}
+        />
+      </div>
       <ExpenseListForSearch
         groupId={groupId}
         searchText={debouncedSearchText}
+        tagFilter={debouncedTagFilter.trim().toLowerCase()}
       />
     </>
   )
@@ -66,9 +80,11 @@ export function ExpenseList() {
 const ExpenseListForSearch = ({
   groupId,
   searchText,
+  tagFilter,
 }: {
   groupId: string
   searchText: string
+  tagFilter: string
 }) => {
   const utils = trpc.useUtils()
   const { group } = useCurrentGroup()
@@ -89,7 +105,12 @@ const ExpenseListForSearch = ({
     isLoading: expensesAreLoading,
     fetchNextPage,
   } = trpc.groups.expenses.list.useInfiniteQuery(
-    { groupId, limit: PAGE_SIZE, filter: searchText },
+    {
+      groupId,
+      limit: PAGE_SIZE,
+      filter: searchText,
+      tag: tagFilter || undefined,
+    },
     { getNextPageParam: ({ nextCursor }) => nextCursor },
   )
   // Memoised so the bucketing below is only redone when a page arrives, not on
