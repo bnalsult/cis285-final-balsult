@@ -2,24 +2,32 @@
 
 ## 2026-12-10
 
-### Prompt 1: Create the F4 feature plan and sequence diagram
+### Prompt 1: Generate architecture and data-model diagrams
 
-**Prompt summary:** Use the codebase findings and the required outline to create `docs/final/feature-plan.md` at approximately 2–3 pages and update `design/final/sequence.puml` with an `UI -> tRPC -> Prisma` sequence for F4.
+**Prompt summary:** Inspect the repository and create PlantUML diagrams for its application architecture and current Prisma data model.
 
-**AI-produced work:** Identified F4 as “Expense tags,” then reviewed the existing architecture, Prisma data model, expense form, tRPC routers, shared API/domain code, tests, and localization structure. Created the feature-plan document with architecture and data-model summaries, an actual add-expense request trace, changed-file list, four Given/When/Then functional requirements, one nonfunctional requirement, out-of-scope items, database/API/UI design, and a PlantUML sequence reference.
+**AI-produced work:** Added `design/final/architecture.puml`, showing the browser, Next.js pages/components, tRPC client and route/routers, shared logic, Prisma setup, and PostgreSQL. Added `design/final/data-model.puml`, showing the current `Group`, `Participant`, `Expense`, split, category, document, recurring-expense, and activity models and their relationships.
 
-**Review and fixes:** Reviewed the resulting files against the existing route and procedure names. Replaced an initially drafted or ambiguous data/sequence description with the repository's actual `CreateExpenseForm`, `ExpenseForm`, tRPC create/update procedures, `createExpense()`/`updateExpense()`, `src/lib/prisma.ts`, and PostgreSQL flow. Reworked the sequence diagram into explicit `UI`, `tRPC`, expense-procedure, domain, and Prisma participants and added create/update branches.
+**Review/fixes:** Compared the diagrams with the repository structure and `prisma/schema.prisma`. These diagrams describe the existing system; expense tags are intentionally absent from the current-state data model.
 
-### Prompt 2: Open and verify the PlantUML diagrams
+### Prompt 2: Trace add expense and plan F4
 
-**Prompt summary:** Open `design/final/architecture.puml`, `design/final/data-model.puml`, and `design/final/sequence.puml` with the VS Code PlantUML extension and confirm that all three render without syntax errors.
+**Prompt summary:** Trace “add an expense” from the React form to the database, identify F4 (Expense Tags) files and requirements, and create `docs/final/feature-plan.md` plus `design/final/sequence.puml` using the requested outline and `UI -> tRPC -> Prisma` flow.
 
-**AI-produced work:** Attempted to open and preview all three diagrams through the available VS Code/canvas tooling, then checked whether the VS Code CLI or a PlantUML extension/renderer was available. Performed a block-balancing check for all three files and confirmed that each contains one balanced `@startuml`/`@enduml` pair.
+**AI-produced work:** The plan documents the existing request flow through `ExpenseForm`, the create tRPC procedure, `createExpense()` in `src/lib/api.ts`, and Prisma/PostgreSQL. It lists the affected schema, form, UI, API, translations, and test files; defines four functional requirements and one nonfunctional requirement; and describes the database, API, UI, and sequence design. The sequence diagram covers adding/updating expense tags and filtering the expense list by one tag.
 
-**Review and fixes / environment limitation:** The VS Code CLI was not available, no PlantUML canvas was registered, and package installation and external render services were blocked or unreachable in the environment. No source syntax errors were found by the structural check, but this session could not produce a visual preview or PlantUML engine-level validation. No diagram source required changes during this step.
+**Review/fixes:** Initial design notes assumed a `Tag`/`ExpenseTag` join model. After checking the actual Prisma schema and code paths, revised the design to store normalized strings in `Expense.tags String[] @default([])`, use Prisma's single-tag `has` filter, and avoid separate deletion cleanup. Also clarified that create/update procedures reuse the shared `expenseFormSchema` and that the existing delete path remains unchanged. Updated the sequence diagram to show both mutation and list/filter flows.
 
-### Prompt 3: Update this AI log
+### Prompt 3: Open and verify PlantUML diagrams
 
-**Prompt summary:** Record the prompts run for this session and summarize the AI's outputs plus any review/fixes made.
+**Prompt summary:** Open `design/final/architecture.puml`, `design/final/data-model.puml`, and `design/final/sequence.puml` with the VS Code PlantUML extension; verify rendering, including the white-background preview check.
 
-**AI-produced work:** Added this `AI_LOG.md` entry to document the feature-plan and PlantUML work, verification attempts, and limitations.
+**AI-produced work:** Attempted to open the diagrams using the available editor/canvas tooling and checked for the VS Code CLI and local PlantUML renderers. Confirmed each file has one balanced `@startuml`/`@enduml` pair.
+
+**Review/fixes and limitations:** The white-background preview could not be visually checked: this environment had no VS Code CLI, registered PlantUML canvas, or local PlantUML renderer. System package installation was permission-blocked and external render attempts were unavailable. The structural boundary check passed, but it does not establish that the diagrams render in the extension; visual/engine-level verification remains outstanding. No diagram edits were made as part of this preview check.
+
+### Prompt 4: Record prompts and outputs
+
+**Prompt summary:** Add AI_LOG.md entries for the architecture/data-model diagrams, the F4 expense trace and feature artifacts, and any manual edits or PlantUML preview troubleshooting.
+
+**AI-produced work:** Updated this log to record the prompt summaries, outputs, review-driven change from a join model to a string array, and the unresolved white-preview check.

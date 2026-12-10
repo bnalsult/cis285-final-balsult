@@ -1,30 +1,41 @@
 @startuml
-title F4 Expense Tags - UI to tRPC to Prisma
+title Expense Tags (F4) - Add, update, and filter
 actor "User/Browser" as Browser
-participant "UI\nExpenseForm\nsrc/app/groups/[groupId]/expenses/expense-form.tsx" as UI
-participant "tRPC\nsrc/trpc/client.tsx\n/api/trpc" as TRPC
-participant "Expense procedure\ncreate/update.procedure.ts" as Procedure
-participant "Domain\nsrc/lib/api.ts" as Domain
+participant "UI\nExpenseForm / ExpenseList\nsrc/app/groups/[groupId]/expenses" as UI
+participant "tRPC Client\nsrc/trpc/client.tsx" as Client
+participant "tRPC Procedure\ncreate/update/list" as Procedure
+participant "Domain API\nsrc/lib/api.ts" as API
 participant "Prisma\nsrc/lib/prisma.ts" as Prisma
 database "PostgreSQL" as DB
 
-Browser -> UI : Enter fields and select tags
-UI -> UI : React Hook Form + Zod validation\nnormalize tag names
-UI -> TRPC : trpc.groups.expenses.create/update\n{groupId, expenseFormValues, tags}
-TRPC -> Procedure : POST /api/trpc\nvalidate input
-Procedure -> Domain : createExpense() or updateExpense()
+== Add or update tags ==
+Browser -> UI : Add/remove tags and save expense
+UI -> UI : React Hook Form + expenseFormSchema\ntrim, lowercase, deduplicate, validate
+UI -> Client : groups.expenses.create/update\n{groupId, expenseFormValues}
+Client -> Procedure : POST /api/trpc
+Procedure -> Procedure : Validate expenseFormSchema on server
+Procedure -> API : createExpense() or updateExpense()
+API -> Prisma : expense.create/update({ ..., tags })
+Prisma -> DB : INSERT/UPDATE Expense.tags
+DB --> Prisma : Saved expense
+Prisma --> API : Expense
+API --> Procedure : { expenseId }
+Procedure --> Client : Mutation result
+Client --> UI : Invalidate expense queries
+UI --> Browser : Show updated expense list
 
-alt Create expense
-  Domain -> Prisma : expense.create(...)\nupsert Tag and ExpenseTag
-else Update expense
-  Domain -> Prisma : expense.update(...)\ndelete/recreate ExpenseTag joins
-end
-
-Prisma -> DB : INSERT/UPDATE expense and tag rows
-DB --> Prisma : persisted expense
-Prisma --> Domain : Expense
-Domain --> Procedure : {expenseId}
-Procedure --> TRPC : tRPC mutation result
-TRPC --> UI : invalidate expense/stat queries
-UI --> Browser : Return to expense list
+== Filter by one tag ==
+Browser -> UI : Enter one tag and optional text search
+UI -> Client : groups.expenses.list\n{groupId, tag, filter, cursor, limit}
+Client -> Procedure : POST /api/trpc
+Procedure -> Procedure : Validate bounded tag and list inputs
+Procedure -> API : getGroupExpenses(groupId, options)
+API -> Prisma : expense.findMany()\nwhere tags has selected tag + existing filters
+Prisma -> DB : SELECT matching expenses\nORDER BY date, apply pagination
+DB --> Prisma : Matching expense rows with tags
+Prisma --> API : Expenses
+API --> Procedure : Paginated query rows
+Procedure --> Client : Expenses and next cursor
+Client --> UI : Render cards and tag labels
+UI --> Browser : Show filtered expense list
 @enduml

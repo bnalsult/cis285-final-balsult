@@ -1,96 +1,90 @@
-# Feature plan: Expense tags
+# Feature plan: Expense Tags (F4)
 
 ## 1. Existing system (Part A)
 
 ### Architecture
 
-[The architecture diagram](../../design/final/architecture.puml) describes a Next.js application whose React pages in `src/app/` and components in `src/components/` call a tRPC React client. The client posts to [the tRPC route handler](../../src/app/api/trpc/[trpc]/route.ts), which dispatches to routers under `src/trpc/routers/`. Routers use Zod validation and shared domain code in `src/lib/`; Prisma, configured in [src/lib/prisma.ts](../../src/lib/prisma.ts), sends database operations to PostgreSQL through the adapter and generated client.
+[The architecture diagram](../../design/final/architecture.puml) shows a Next.js application whose pages and React components call tRPC through the client in `src/trpc/client.tsx`. Requests reach the handler at [src/app/api/trpc/[trpc]/route.ts](../../src/app/api/trpc/[trpc]/route.ts), are dispatched by the routers in `src/trpc/routers/`, and use shared validation and domain functions in `src/lib/`. The domain layer accesses PostgreSQL through Prisma, configured in [src/lib/prisma.ts](../../src/lib/prisma.ts) with the PostgreSQL adapter and models in [prisma/schema.prisma](../../prisma/schema.prisma).
 
 ### Data model
 
-[The data-model diagram](../../design/final/data-model.puml) shows `Group` as the owner of `Participant`, `Expense`, and `Activity` records. `Expense` belongs to a group and is paid by one participant, while `ExpensePaidFor` joins an expense to participants and stores shares. Category, documents, and a recurring-expense link are also related to expenses. The existing enums cover split mode, recurrence rule, and activity type.
+[The data-model diagram](../../design/final/data-model.puml) documents the existing relational model: a `Group` owns its `Participant`, `Expense`, and `Activity` records; an expense has a payer, paid-for participants through `ExpensePaidFor`, and optional category, documents, and recurring-expense link. Split mode, recurrence rule, and activity type are represented as enums. The current diagram and schema do not contain expense tags; F4 will add a PostgreSQL string-array field directly to `Expense`, avoiding a tag catalog and join table.
 
 ### Request trace: add an expense
 
-The route [src/app/groups/[groupId]/expenses/create/page.tsx](../../src/app/groups/[groupId]/expenses/create/page.tsx) renders [src/app/groups/[groupId]/expenses/create-expense-form.tsx](../../src/app/groups/[groupId]/expenses/create-expense-form.tsx). It fetches the group and categories, then passes `onSubmit` to the shared [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx). React Hook Form validates that form with `expenseFormSchema` from [src/lib/schemas.ts](../../src/lib/schemas.ts), converts display values, and returns `ExpenseFormValues`.
+The create page [src/app/groups/[groupId]/expenses/create/page.tsx](../../src/app/groups/[groupId]/expenses/create/page.tsx) renders [src/app/groups/[groupId]/expenses/create-expense-form.tsx](../../src/app/groups/[groupId]/expenses/create-expense-form.tsx), which loads the group and categories and supplies the create mutation callback. The shared [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx) uses React Hook Form and the Zod `expenseFormSchema` from [src/lib/schemas.ts](../../src/lib/schemas.ts), then submits parsed `ExpenseFormValues`.
 
-`CreateExpenseForm` calls `trpc.groups.expenses.create` through [src/trpc/client.tsx](../../src/trpc/client.tsx). The request reaches [src/app/api/trpc/[trpc]/route.ts](../../src/app/api/trpc/[trpc]/route.ts), [src/trpc/routers/groups/index.ts](../../src/trpc/routers/groups/index.ts), [src/trpc/routers/groups/expenses/index.ts](../../src/trpc/routers/groups/expenses/index.ts), and [src/trpc/routers/groups/expenses/create.procedure.ts](../../src/trpc/routers/groups/expenses/create.procedure.ts). The procedure validates `groupId`, `expenseFormValues`, optional participant ID, and the optional 21-character expense ID, then calls `createExpense()` in [src/lib/api.ts](../../src/lib/api.ts).
+The callback invokes `trpc.groups.expenses.create` through [src/trpc/client.tsx](../../src/trpc/client.tsx). The request enters [src/app/api/trpc/[trpc]/route.ts](../../src/app/api/trpc/[trpc]/route.ts), dispatches through [src/trpc/routers/groups/index.ts](../../src/trpc/routers/groups/index.ts) and [src/trpc/routers/groups/expenses/index.ts](../../src/trpc/routers/groups/expenses/index.ts), and is validated by [src/trpc/routers/groups/expenses/create.procedure.ts](../../src/trpc/routers/groups/expenses/create.procedure.ts). The procedure calls `createExpense()` in [src/lib/api.ts](../../src/lib/api.ts), which checks the group and participants, logs activity, and writes the expense and related split/document/recurrence data through Prisma to PostgreSQL.
 
-`createExpense()` validates that the payer and paid-for participants belong to the group, logs a create activity, creates an optional recurring link, and calls Prisma. [src/lib/prisma.ts](../../src/lib/prisma.ts) uses the generated Prisma client and PostgreSQL adapter. Prisma writes the expense, nested `ExpensePaidFor` rows, and documents (plus a recurring link) to the database described by [prisma/schema.prisma](../../prisma/schema.prisma).
+Editing follows [src/app/groups/[groupId]/expenses/edit-expense-form.tsx](../../src/app/groups/[groupId]/expenses/edit-expense-form.tsx) and `updateGroupExpenseProcedure` in [src/trpc/routers/groups/expenses/update.procedure.ts](../../src/trpc/routers/groups/expenses/update.procedure.ts), which calls `updateExpense()` in `src/lib/api.ts`. Deleting uses the same edit form's delete mutation and [src/trpc/routers/groups/expenses/delete.procedure.ts](../../src/trpc/routers/groups/expenses/delete.procedure.ts) to call `deleteExpense()`; with tags stored on the expense row, normal expense deletion removes them without separate cleanup.
 
 ## 2. Existing code I will change
 
-- [prisma/schema.prisma](../../prisma/schema.prisma) — add group-scoped tags and the expense-tag join.
-- [src/lib/schemas.ts](../../src/lib/schemas.ts) — add normalized, bounded tag values to `expenseFormSchema` and its inferred types.
-- [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx) — add the tag control and include tags in create/edit form defaults.
-- [src/app/groups/[groupId]/expenses/create-expense-form.tsx](../../src/app/groups/[groupId]/expenses/create-expense-form.tsx) — submit selected tags with the create mutation.
-- [src/app/groups/[groupId]/expenses/edit-expense-form.tsx](../../src/app/groups/[groupId]/expenses/edit-expense-form.tsx) — load selected tags and submit replacements for an edit.
-- [src/trpc/routers/groups/expenses/create.procedure.ts](../../src/trpc/routers/groups/expenses/create.procedure.ts) — accept and validate tags in the create input.
-- [src/trpc/routers/groups/expenses/update.procedure.ts](../../src/trpc/routers/groups/expenses/update.procedure.ts) — accept and validate tags in the update input.
-- [src/trpc/routers/groups/expenses/get.procedure.ts](../../src/trpc/routers/groups/expenses/get.procedure.ts) — return expense tag relations for the edit form.
-- [src/trpc/routers/groups/expenses/list.procedure.ts](../../src/trpc/routers/groups/expenses/list.procedure.ts) — accept an optional tag filter with existing pagination.
-- [src/lib/api.ts](../../src/lib/api.ts) — upsert group tags, create/remove joins, include tags in reads, and apply tag filtering.
-- [src/app/groups/[groupId]/expenses/expense-list.tsx](../../src/app/groups/[groupId]/expenses/expense-list.tsx) — add the tag filter without removing text search.
-- [src/app/groups/[groupId]/expenses/expense-card.tsx](../../src/app/groups/[groupId]/expenses/expense-card.tsx) — render compact tag labels.
-- [src/lib/schemas.test.ts](../../src/lib/schemas.test.ts) — test tag limits, trimming, and duplicate normalization.
-- [src/lib/api.test.ts](../../src/lib/api.test.ts) — test tag persistence and expense/tag filtering boundaries.
-- [messages/en-US.json](../../messages/en-US.json) — add English tag labels and validation text.
+- [prisma/schema.prisma](../../prisma/schema.prisma) — add `tags String[] @default([])` to `Expense`; a new timestamped migration ending in `add_expense_tags` will be generated without changing existing migrations.
+- [src/lib/schemas.ts](../../src/lib/schemas.ts) — define the tag list constraints and canonicalization in `expenseFormSchema`, which supplies both form and procedure input types.
+- [src/components/expense-tags-input.tsx](../../src/components/expense-tags-input.tsx) — add a reusable chip-style control for entering, removing, and displaying selected tags.
+- [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx) — render the tag control and initialize it from the existing expense or an empty list.
+- [src/app/groups/[groupId]/expenses/expense-list.tsx](../../src/app/groups/[groupId]/expenses/expense-list.tsx) — add a one-tag filter input and pass its debounced value into the paginated list query.
+- [src/app/groups/[groupId]/expenses/expense-card.tsx](../../src/app/groups/[groupId]/expenses/expense-card.tsx) — display each expense's tags as compact labels.
+- [src/trpc/routers/groups/expenses/list.procedure.ts](../../src/trpc/routers/groups/expenses/list.procedure.ts) — validate an optional, bounded tag filter and forward it with the current search and pagination inputs.
+- [src/lib/api.ts](../../src/lib/api.ts) — persist tags in create/update, return them in list/get reads, and filter list results using the selected tag.
+- [messages/en-US.json](../../messages/en-US.json) — add the English labels, helper text, filter placeholder, and validation copy for tag input.
+- [src/lib/schemas.test.ts](../../src/lib/schemas.test.ts) — cover tag trimming, case normalization, empty/overlong input, duplicate removal, and the maximum tag count.
+- [src/lib/api.test.ts](../../src/lib/api.test.ts) — cover tag persistence and the Prisma list condition for a single tag while retaining text search.
+- [src/components/expense-tags-input.test.tsx](../../src/components/expense-tags-input.test.tsx) — cover adding/removing a tag and preventing duplicate or over-limit submissions in the control.
+
+The create, update, and delete expense procedures already use `expenseFormSchema` or call the corresponding domain function, so the create/update input contracts gain tags through the shared schema; deletion needs no tag-specific procedure change.
+
+The exact procedures involved are [create.procedure.ts](../../src/trpc/routers/groups/expenses/create.procedure.ts), [update.procedure.ts](../../src/trpc/routers/groups/expenses/update.procedure.ts), [get.procedure.ts](../../src/trpc/routers/groups/expenses/get.procedure.ts), [list.procedure.ts](../../src/trpc/routers/groups/expenses/list.procedure.ts), and [delete.procedure.ts](../../src/trpc/routers/groups/expenses/delete.procedure.ts): create/update already validate the shared expense schema, get returns the expense fetched by `getExpense()`, list will gain the tag filter, and delete continues removing the whole expense row.
 
 ## 3. Requirements
 
-### FR-01: Assign tags to an expense
+### FR-01: Add and edit expense tags
 
-**Given** a create or edit expense form is open, **When** the user selects or enters up to 10 tags and saves, **Then** the expense is saved with those tags and the selected tags appear when it is opened for editing.
+**Given** a user opens an expense create or edit form, **When** they add or remove tags and save, **Then** the saved expense contains the selected tags and editing the expense reloads that same selection.
 
 ### FR-02: Validate and normalize tags
 
-**Given** the user provides tag input, **When** the form is submitted, **Then** names are trimmed, empty names are rejected, names over 30 characters are rejected, and case-insensitive duplicates are removed.
+**Given** tag names are submitted from the form or a direct tRPC call, **When** the shared Zod schema parses the expense, **Then** names are trimmed and lowercased, empty names and names over 30 characters are rejected, duplicates are removed case-insensitively, and no more than 10 tags are accepted.
 
-### FR-03: Display tags
+### FR-03: Display tags on expense cards
 
-**Given** an expense has tags, **When** it appears in the expense list or edit form, **Then** the tags are shown as compact labels; an expense with no tags shows no tag labels.
+**Given** an expense has one or more tags, **When** its card appears in the group expense list, **Then** each tag is displayed as a compact label; a tagless expense displays no tag labels.
 
-### FR-04: Filter by tag
+### FR-04: Filter the expense list by one tag
 
-**Given** the expense list has a tag filter and tagged expenses, **When** the user chooses a tag, **Then** the list returns only expenses in that group that contain the chosen tag while preserving pagination and text search.
+**Given** the expense list contains expenses with different tags, **When** the user enters one tag in the tag filter, **Then** only expenses in the current group containing that tag are returned, with existing text search, ordering, and pagination continuing to apply.
 
-### NFR-01: Quality and compatibility
+### NFR-01: Preserve existing behavior
 
-Existing create, edit, delete, split, recurrence, document, balance, and export behavior must remain functional, and the feature must pass relevant Jest tests, `npm run check-types`, `npm run lint`, and formatting checks.
+Expense create, edit, delete, split, recurrence, documents, group, balance, and export behavior must continue to work; `npm test` and `npm run check-types` must pass.
 
 ### Out of scope
 
-This feature will not provide tag administration pages, tag colors or icons, cross-group tags, budgets or analytics by tag, bulk tag edits, export changes, or translated tag text beyond the English source.
+F4 will not add multi-tag boolean AND/OR filtering, a tag catalog or management page, color pickers, cross-group tag sharing, bulk editing, or tag-based budgets/analytics. It will not change export formats, translations beyond `messages/en-US.json`, `.devcontainer/`, or any existing directory under `prisma/migrations/`.
 
 ## 4. Design
 
 ### Database
 
-Add group-scoped `Tag` and join `ExpenseTag` models to [prisma/schema.prisma](../../prisma/schema.prisma):
-
-- `Tag`: `id String @id`, `name String`, `groupId String`, and relations to `Group` and `ExpenseTag`.
-- `ExpenseTag`: `expenseId String`, `tagId String`, relations to `Expense` and `Tag`, and `@@id([expenseId, tagId])`.
-- `Expense.tags` and `Group.tags` provide the two sides of the relationships.
-- Store normalized lowercase tag names and use `@@unique([groupId, name])` to prevent case-insensitive duplicates within a group.
-
-The migration name is `20261210043413_add_expense_tags`.
+Add `tags String[] @default([])` to `Expense` in [prisma/schema.prisma](../../prisma/schema.prisma). PostgreSQL stores the list on the expense row, while application validation limits each normalized tag to 30 characters and each expense to 10 tags. Generate a new migration with `npx prisma migrate dev --name add_expense_tags`; Prisma will place it in a timestamped `prisma/migrations/` directory. Existing migrations remain untouched. Because tags are part of the expense row, create and update store them with the expense, recurring expense frames inherit the array as they are materialized, and deleting an expense removes its tags with that row.
 
 ### API
 
-Add `tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).max(10).default([])` to the expense form Zod object, so create and update both receive the field. The outer procedure inputs remain validated by [src/trpc/routers/groups/expenses/create.procedure.ts](../../src/trpc/routers/groups/expenses/create.procedure.ts) and [src/trpc/routers/groups/expenses/update.procedure.ts](../../src/trpc/routers/groups/expenses/update.procedure.ts). Create calls `createExpense()`; update calls `updateExpense()` and replaces `ExpenseTag` rows. `getExpense()` includes `tags: { include: { tag: true } }`, and `listGroupExpenses()` includes the join only as needed for display/filtering. [src/trpc/routers/groups/expenses/list.procedure.ts](../../src/trpc/routers/groups/expenses/list.procedure.ts) adds `tag: z.string().trim().toLowerCase().min(1).max(30).optional()`.
+The existing create and update procedures in `src/trpc/routers/groups/expenses/` accept `expenseFormValues: expenseFormSchema`; add `tags` there so the same constraints run in the browser resolver and on the server. Normalize each value with trim/lowercase, reject empty values and names over 30 characters, cap the input at 10, and remove case-insensitive duplicates. `createExpense()` and `updateExpense()` in `src/lib/api.ts` write the parsed `tags` array. The list procedure adds `tag: z.string().trim().toLowerCase().min(1).max(30).optional()` to its input and forwards it to `getGroupExpenses()`. Prisma filters one selected tag with the list condition `tags: { has: tag }`, combined with the existing group and optional title/notes search conditions. The get-by-ID query returns the array as part of the expense record.
 
 ### UI
 
-The create and edit pages reuse [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx). Below title/category, add a compact multi-select/text control that suggests existing group tags, permits one new tag at a time, prevents duplicates, and shows 10-tags maximum feedback. [src/app/groups/[groupId]/expenses/expense-card.tsx](../../src/app/groups/[groupId]/expenses/expense-card.tsx) adds small badges below the title. [src/app/groups/[groupId]/expenses/expense-list.tsx](../../src/app/groups/[groupId]/expenses/expense-list.tsx) adds a tag selector beside the existing debounced search.
+The shared `ExpenseForm` adds an “Tags” chip editor after the title/category fields, initialized from the existing expense for edits and empty for new expenses. Users type one value and add it as a chip; each chip has a remove action and the field reports the 10-tag limit. The expense list keeps its current search field and adds a separate single-tag text filter; both values are passed to the existing infinite query. Expense cards show compact labels beneath the title. Add English copy in `messages/en-US.json` for the label, placeholder, helper/limit feedback, remove action, and filter.
 
 ```text
-[ Expense title ] [ Category ]
-[ Tags: food  trip  + add tag ]
-[ Date ] [ Amount ]
-[ Payer and split options ]
-[ Save expense ]
+[ Expense title ]              [ Category ]
+[ Tags: [food ×] [trip ×]  Add a tag… ]
+[ Expense date ]                [ Amount ]
+[ Existing search… ] [ Filter by one tag… ]
+Expense card: title   [food] [trip]
 ```
 
 ### Sequence diagram
 
-[The F4 sequence diagram](../../design/final/sequence.puml) traces create/edit from the React `ExpenseForm` through the tRPC client and HTTP route, into the expense procedure and [src/lib/api.ts](../../src/lib/api.ts), then through [src/lib/prisma.ts](../../src/lib/prisma.ts) to PostgreSQL. It shows both an expense write and the `ExpenseTag` join writes and returns the saved result to the browser.
+[The F4 sequence diagram](../../design/final/sequence.puml) shows tag entry and create/update from the React form through the tRPC client and procedures to `src/lib/api.ts` and Prisma. It also shows the expense-list UI sending one tag and its text search to the list procedure, with Prisma applying the one-tag `has` filter and returning the paginated results.
