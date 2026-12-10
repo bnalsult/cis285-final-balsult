@@ -21,6 +21,8 @@ Editing follows [src/app/groups/[groupId]/expenses/edit-expense-form.tsx](../../
 ## 2. Existing code I will change
 
 - [prisma/schema.prisma](../../prisma/schema.prisma) — add `tags String[] @default([])` to `Expense`; a new timestamped migration ending in `add_expense_tags` will be generated without changing existing migrations.
+- [prisma/migrations/20261210045506_add_expense_tags/migration.sql](../../prisma/migrations/20261210045506_add_expense_tags/migration.sql) — create the new PostgreSQL column for expense tags.
+- [src/lib/expense-tags.ts](../../src/lib/expense-tags.ts) — define shared limits and Zod normalization/deduplication for tag lists.
 - [src/lib/schemas.ts](../../src/lib/schemas.ts) — define the tag list constraints and canonicalization in `expenseFormSchema`, which supplies both form and procedure input types.
 - [src/components/expense-tags-input.tsx](../../src/components/expense-tags-input.tsx) — add a reusable chip-style control for entering, removing, and displaying selected tags.
 - [src/app/groups/[groupId]/expenses/expense-form.tsx](../../src/app/groups/[groupId]/expenses/expense-form.tsx) — render the tag control and initialize it from the existing expense or an empty list.
@@ -29,9 +31,12 @@ Editing follows [src/app/groups/[groupId]/expenses/edit-expense-form.tsx](../../
 - [src/trpc/routers/groups/expenses/list.procedure.ts](../../src/trpc/routers/groups/expenses/list.procedure.ts) — validate an optional, bounded tag filter and forward it with the current search and pagination inputs.
 - [src/lib/api.ts](../../src/lib/api.ts) — persist tags in create/update, return them in list/get reads, and filter list results using the selected tag.
 - [messages/en-US.json](../../messages/en-US.json) — add the English labels, helper text, filter placeholder, and validation copy for tag input.
-- [src/lib/schemas.test.ts](../../src/lib/schemas.test.ts) — cover tag trimming, case normalization, empty/overlong input, duplicate removal, and the maximum tag count.
+- [src/lib/expense-tags.test.ts](../../src/lib/expense-tags.test.ts) — cover tag trimming, case normalization, empty/overlong input, duplicate removal, and the maximum tag count.
 - [src/lib/api.test.ts](../../src/lib/api.test.ts) — cover tag persistence and the Prisma list condition for a single tag while retaining text search.
 - [src/components/expense-tags-input.test.tsx](../../src/components/expense-tags-input.test.tsx) — cover adding/removing a tag and preventing duplicate or over-limit submissions in the control.
+- [src/app/groups/[groupId]/expenses/expense-card.test.tsx](../../src/app/groups/[groupId]/expenses/expense-card.test.tsx) — cover tag labels on tagged and untagged expense cards.
+- [package.json](../../package.json) — add the `seed:demo` command.
+- [src/scripts/seed-demo.ts](../../src/scripts/seed-demo.ts) — upsert the `final-demo` group, three participants, and sample expenses tagged `trip` and `work`.
 
 The create, update, and delete expense procedures already use `expenseFormSchema` or call the corresponding domain function, so the create/update input contracts gain tags through the shared schema; deletion needs no tag-specific procedure change.
 
@@ -85,6 +90,21 @@ The shared `ExpenseForm` adds an “Tags” chip editor after the title/category
 Expense card: title   [food] [trip]
 ```
 
+### Demo seed
+
+`npm run seed:demo` runs [src/scripts/seed-demo.ts](../../src/scripts/seed-demo.ts) and idempotently upserts the `final-demo` group, three fixed-ID participants, and three sample expenses, including the normalized `trip` and `work` tags.
+
 ### Sequence diagram
 
 [The F4 sequence diagram](../../design/final/sequence.puml) shows tag entry and create/update from the React form through the tRPC client and procedures to `src/lib/api.ts` and Prisma. It also shows the expense-list UI sending one tag and its text search to the list procedure, with Prisma applying the one-tag `has` filter and returning the paginated results.
+
+## 5. Test results
+
+| Requirement | Test | Pass/fail |
+|---|---|---|
+| FR-01 Add/edit tags | `src/components/expense-tags-input.test.tsx`; create/update persistence tests in `src/lib/api.test.ts` | Pass |
+| FR-02 Validate/normalize | `src/lib/expense-tags.test.ts` (5 cases) | Pass |
+| FR-03 Display tags | `src/app/groups/[groupId]/expenses/expense-card.test.tsx` (tagged and untagged cards) | Pass |
+| FR-04 Filter one tag | Tag plus text-search Prisma condition test in `src/lib/api.test.ts` | Pass |
+| NFR-01 Existing behavior and types | `npm test` (48 suites, 536 tests); `npm run check-types` | Pass |
+| Migration and demo seed | `npx prisma migrate status`; ran `npm run seed:demo` twice and verified 3 participants, 3 expenses, and `trip`/`work` tags | Pass |

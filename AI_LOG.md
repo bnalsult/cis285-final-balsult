@@ -31,3 +31,13 @@
 **Prompt summary:** Add AI_LOG.md entries for the architecture/data-model diagrams, the F4 expense trace and feature artifacts, and any manual edits or PlantUML preview troubleshooting.
 
 **AI-produced work:** Updated this log to record the prompt summaries, outputs, review-driven change from a join model to a string array, and the unresolved white-preview check.
+
+### Step 3: Implement F4 (Expense Tags)
+
+**Prompt summary:** Read the feature plan and implement free-text expense tags end to end: update Prisma and add a migration, validate and normalize tags server-side, add expense-card display and single-tag list filtering, create at least three Jest unit tests, add an idempotent `seed:demo` script for `final-demo`, run the full Jest and TypeScript checks, update the plan with test results, and list files to commit. Do not edit `.devcontainer/` or existing migrations.
+
+**AI-produced work:** Added `Expense.tags` as a normalized PostgreSQL string array with a new migration; connected Zod validation, create/update persistence, list query filtering, the expense form, tag chips, card labels, and English copy. Added tag-validation, API, input, and card tests. Added `npm run seed:demo` to create/upsert the demo group, three participants, and three expenses, including `trip` and `work` tags. Updated the feature plan with actual files and a test-results table.
+
+**Verification:** `npm test` passed with 48 suites and 536 tests; `npm run check-types` passed. `npm run seed:demo` ran twice successfully, and a database query confirmed 3 participants, 3 expenses, and the expected tags. `npx prisma migrate status` reported the database schema up to date; `npm run check-formatting` passed. `npm run lint` exited successfully with warnings.
+
+**Review/fixes:** Regenerated Prisma Client after the schema change and fixed the expense-list translation hook and card-test mocks found during verification. Left `.devcontainer/` and existing migration SQL files unchanged.
