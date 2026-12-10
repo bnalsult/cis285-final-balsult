@@ -1,0 +1,48 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+
+actor "Browser" as Browser
+
+package "Next.js" {
+  component "Pages and App Route Handlers\nsrc/app" as App
+  component "React Components\nsrc/components" as Components
+  component "tRPC Client\nsrc/trpc/client.tsx" as TRPCClient
+}
+
+package "tRPC API" {
+  component "Fetch Route Handler\nsrc/app/api/trpc/[trpc]/route.ts" as TRPCRoute
+  component "tRPC Routers\nsrc/trpc/routers" as Routers
+}
+
+package "Shared Logic\nsrc/lib" {
+  component "Schemas and Validation" as Schemas
+  component "Utilities and Domain Logic\napi, balances, totals, currency, recurrence" as Domain
+}
+
+package "Prisma Setup" {
+  component "Prisma Client and PG Adapter\nsrc/lib/prisma.ts" as Prisma
+  component "Schema and Migrations\nprisma/schema.prisma\nprisma/migrations" as PrismaSchema
+  component "Prisma Configuration\nprisma.config.ts" as PrismaConfig
+}
+
+database "PostgreSQL" as PostgreSQL
+
+Browser --> App : HTTP
+Browser --> Components : renders
+App --> Components : renders
+App --> TRPCClient : invokes
+Components --> TRPCClient : invokes
+App --> Domain : server-side shared logic
+Components --> Schemas : form schemas and utilities
+
+TRPCClient --> TRPCRoute : HTTP /api/trpc
+TRPCRoute --> Routers : dispatches procedures
+Routers --> Schemas : validates inputs
+Routers --> Domain : calls shared logic
+Domain --> Prisma : queries through Prisma
+Prisma --> PrismaSchema : generated client and models
+PrismaConfig --> Prisma : migration and datasource configuration
+Prisma --> PostgreSQL : PostgreSQL adapter
+
+@enduml

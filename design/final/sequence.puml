@@ -1,0 +1,30 @@
+@startuml
+title F4 Expense Tags - UI to tRPC to Prisma
+actor "User/Browser" as Browser
+participant "UI\nExpenseForm\nsrc/app/groups/[groupId]/expenses/expense-form.tsx" as UI
+participant "tRPC\nsrc/trpc/client.tsx\n/api/trpc" as TRPC
+participant "Expense procedure\ncreate/update.procedure.ts" as Procedure
+participant "Domain\nsrc/lib/api.ts" as Domain
+participant "Prisma\nsrc/lib/prisma.ts" as Prisma
+database "PostgreSQL" as DB
+
+Browser -> UI : Enter fields and select tags
+UI -> UI : React Hook Form + Zod validation\nnormalize tag names
+UI -> TRPC : trpc.groups.expenses.create/update\n{groupId, expenseFormValues, tags}
+TRPC -> Procedure : POST /api/trpc\nvalidate input
+Procedure -> Domain : createExpense() or updateExpense()
+
+alt Create expense
+  Domain -> Prisma : expense.create(...)\nupsert Tag and ExpenseTag
+else Update expense
+  Domain -> Prisma : expense.update(...)\ndelete/recreate ExpenseTag joins
+end
+
+Prisma -> DB : INSERT/UPDATE expense and tag rows
+DB --> Prisma : persisted expense
+Prisma --> Domain : Expense
+Domain --> Procedure : {expenseId}
+Procedure --> TRPC : tRPC mutation result
+TRPC --> UI : invalidate expense/stat queries
+UI --> Browser : Return to expense list
+@enduml
