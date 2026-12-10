@@ -1,4 +1,5 @@
 import { RecurrenceRule, SplitMode } from '@/generated/prisma/browser'
+import { expenseTagsSchema } from '@/lib/expense-tags'
 import Decimal from 'decimal.js'
 import * as z from 'zod'
 
@@ -149,6 +150,7 @@ export const expenseFormSchema = z
       .max(100)
       .default([]),
     notes: z.string().max(EXPENSE_NOTES_MAX, 'max5000').optional(),
+    tags: expenseTagsSchema,
     recurrenceRule: z.enum(RecurrenceRule).default('NONE'),
   })
   .superRefine((expense, ctx) => {
